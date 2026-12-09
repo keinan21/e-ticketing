@@ -1,0 +1,220 @@
+{
+  "communities": {
+    "0": [
+      "docs_architecture_event_schema",
+      "docs_architecture_registration_transaction",
+      "docs_decision_client_qr_ticket",
+      "docs_frd_check_in_qr_check_in",
+      "docs_frd_e_ticket_eticket",
+      "docs_frd_e_ticket_ticket_id_generation",
+      "docs_frd_non_functional_requirements",
+      "docs_frd_quota_dynamic_quota",
+      "docs_frd_registrant_list_registrant_list",
+      "docs_frd_registration_participant_registration"
+    ],
+    "1": [
+      "luma_community_calendar_navigation",
+      "luma_community_community_identity",
+      "luma_community_event_card",
+      "luma_community_event_community_page",
+      "luma_community_event_schedule",
+      "luma_community_event_tags",
+      "luma_community_follow_action",
+      "luma_community_hero_cover_image"
+    ],
+    "2": [
+      "luma_event_detail_about_event",
+      "luma_event_detail_event_detail_page",
+      "luma_event_detail_event_metadata",
+      "luma_event_detail_event_poster",
+      "luma_event_detail_host_sidebar",
+      "luma_event_detail_registration_status",
+      "luma_event_detail_two_column_layout",
+      "luma_event_detail_waitlist_cta"
+    ],
+    "3": [
+      "docs_design_accessibility_requirements",
+      "docs_design_luma_inspired_public_ui",
+      "docs_stitch_prompts_visual_references",
+      "playwright_mcp_page_2026_09_28t13_06_39_802z_luma_home_reference",
+      "playwright_mcp_page_2026_09_28t13_13_21_463z_luma_discovery_reference",
+      "playwright_mcp_page_2026_09_28t13_18_03_522z_luma_calendar_reference",
+      "playwright_mcp_page_2026_09_28t13_19_05_880z_luma_event_detail_reference"
+    ],
+    "4": [
+      "luma_discover_city_event_counts",
+      "luma_discover_city_event_directory",
+      "luma_discover_discover_events_screen",
+      "luma_discover_footer_navigation",
+      "luma_discover_global_navigation",
+      "luma_discover_local_events_explorer",
+      "luma_discover_regional_filter_tabs"
+    ],
+    "5": [
+      "luma_landing_centered_hero_layout",
+      "luma_landing_gradient_headline",
+      "luma_landing_luma_landing_page",
+      "luma_landing_minimal_navigation",
+      "luma_landing_primary_event_cta",
+      "luma_landing_secondary_discovery_cta"
+    ],
+    "6": [
+      "context_event_lifecycle",
+      "context_workspace",
+      "docs_architecture_tenant_model",
+      "docs_frd_event_crud_workspace_event_management",
+      "docs_frd_organizer_auth_workspace_bootstrap"
+    ],
+    "7": [
+      "agents_platform_architecture",
+      "docs_architecture_fullstack_monolith",
+      "docs_decision_rls_hardening_gate"
+    ],
+    "8": [
+      "docs_prd_mvp_core",
+      "docs_tasks_delivery_roadmap"
+    ]
+  },
+  "cohesion": {
+    "0": 0.2222222222222222,
+    "1": 0.2857142857142857,
+    "2": 0.25,
+    "3": 0.2857142857142857,
+    "4": 0.2857142857142857,
+    "5": 0.4,
+    "6": 0.5,
+    "7": 0.6666666666666666,
+    "8": 1.0
+  },
+  "gods": [
+    {
+      "id": "docs_design_luma_inspired_public_ui",
+      "label": "Luma-Inspired Public UI",
+      "degree": 6
+    },
+    {
+      "id": "luma_landing_luma_landing_page",
+      "label": "Luma Landing Page",
+      "degree": 5
+    },
+    {
+      "id": "docs_frd_registration_participant_registration",
+      "label": "Participant Registration",
+      "degree": 4
+    },
+    {
+      "id": "luma_community_event_community_page",
+      "label": "AI Summit Barcelona 2026 Community Page",
+      "degree": 4
+    },
+    {
+      "id": "luma_event_detail_event_detail_page",
+      "label": "Luma Event Detail Page",
+      "degree": 4
+    },
+    {
+      "id": "docs_architecture_tenant_model",
+      "label": "Tenant Model",
+      "degree": 3
+    },
+    {
+      "id": "docs_architecture_registration_transaction",
+      "label": "Registration Transaction",
+      "degree": 3
+    },
+    {
+      "id": "docs_frd_e_ticket_eticket",
+      "label": "E-Ticket",
+      "degree": 3
+    },
+    {
+      "id": "docs_frd_e_ticket_ticket_id_generation",
+      "label": "Ticket ID Generation",
+      "degree": 3
+    },
+    {
+      "id": "docs_frd_event_crud_workspace_event_management",
+      "label": "Workspace Event Management",
+      "degree": 3
+    }
+  ],
+  "surprises": [
+    {
+      "source": "Luma Discovery Reference",
+      "target": "Luma-Inspired Public UI",
+      "source_files": [
+        ".playwright-mcp/page-2026-09-28T13-13-21-463Z.yml",
+        "docs/design.md"
+      ],
+      "confidence": "INFERRED",
+      "relation": "rationale_for",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; peripheral node `Luma Discovery Reference` unexpectedly reaches hub `Luma-Inspired Public UI`"
+    },
+    {
+      "source": "Luma Calendar Reference",
+      "target": "Luma-Inspired Public UI",
+      "source_files": [
+        ".playwright-mcp/page-2026-09-28T13-18-03-522Z.yml",
+        "docs/design.md"
+      ],
+      "confidence": "INFERRED",
+      "relation": "rationale_for",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; peripheral node `Luma Calendar Reference` unexpectedly reaches hub `Luma-Inspired Public UI`"
+    },
+    {
+      "source": "Luma Home Reference",
+      "target": "Luma-Inspired Public UI",
+      "source_files": [
+        ".playwright-mcp/page-2026-09-28T13-06-39-802Z.yml",
+        "docs/design.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "rationale_for",
+      "why": "connects across different repos/directories; peripheral node `Luma Home Reference` unexpectedly reaches hub `Luma-Inspired Public UI`"
+    },
+    {
+      "source": "Luma Event Detail Reference",
+      "target": "Luma-Inspired Public UI",
+      "source_files": [
+        ".playwright-mcp/page-2026-09-28T13-19-05-880Z.yml",
+        "docs/design.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "rationale_for",
+      "why": "connects across different repos/directories; peripheral node `Luma Event Detail Reference` unexpectedly reaches hub `Luma-Inspired Public UI`"
+    },
+    {
+      "source": "Platform Architecture Rules",
+      "target": "Next.js Fullstack Monolith",
+      "source_files": [
+        "AGENTS.md",
+        "docs/architecture.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "conceptually_related_to",
+      "why": "connects across different repos/directories"
+    }
+  ],
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `Dynamic Quota` connect `Community 0` to `Community 6`?",
+      "why": "High betweenness centrality (0.030) - this node is a cross-community bridge."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `Workspace Event Management` connect `Community 6` to `Community 0`?",
+      "why": "High betweenness centrality (0.029) - this node is a cross-community bridge."
+    },
+    {
+      "type": "verify_inferred",
+      "question": "Are the 2 inferred relationships involving `Luma-Inspired Public UI` (e.g. with `Luma Discovery Reference` and `Luma Calendar Reference`) actually correct?",
+      "why": "`Luma-Inspired Public UI` has 2 INFERRED edges - model-reasoned connections that need verification."
+    },
+    {
+      "type": "isolated_nodes",
+      "question": "What connects `Event Lifecycle`, `Events Schema`, `Accessibility Requirements` to the rest of the system?",
+      "why": "23 weakly-connected nodes found - possible documentation gaps or missing edges."
+    }
+  ]
+}

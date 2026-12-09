@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>graphify - graphify-out/graph.html</title>
+<script src="https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"
+        integrity="sha384-Ux6phic9PEHJ38YtrijhkzyJ8yQlH8i/+buBR8s3mAZOJrP1gwyvAcIYl3GWtpX1"
+        crossorigin="anonymous"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f0f1a; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; height: 100vh; overflow: hidden; }
+  #graph { flex: 1; }
+  #sidebar { width: 280px; background: #1a1a2e; border-left: 1px solid #2a2a4e; display: flex; flex-direction: column; overflow: hidden; }
+  #search-wrap { padding: 12px; border-bottom: 1px solid #2a2a4e; }
+  #search { width: 100%; background: #0f0f1a; border: 1px solid #3a3a5e; color: #e0e0e0; padding: 7px 10px; border-radius: 6px; font-size: 13px; outline: none; }
+  #search:focus { border-color: #4E79A7; }
+  #search-results { max-height: 140px; overflow-y: auto; padding: 4px 12px; border-bottom: 1px solid #2a2a4e; display: none; }
+  .search-item { padding: 4px 6px; cursor: pointer; border-radius: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search-item:hover { background: #2a2a4e; }
+  #info-panel { padding: 14px; border-bottom: 1px solid #2a2a4e; min-height: 140px; }
+  #info-panel h3 { font-size: 13px; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+  #info-content { font-size: 13px; color: #ccc; line-height: 1.6; }
+  #info-content .field { margin-bottom: 5px; }
+  #info-content .field b { color: #e0e0e0; }
+  #info-content .empty { color: #555; font-style: italic; }
+  .neighbor-link { display: block; padding: 2px 6px; margin: 2px 0; border-radius: 3px; cursor: pointer; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid #333; }
+  .neighbor-link:hover { background: #2a2a4e; }
+  #neighbors-list { max-height: 160px; overflow-y: auto; margin-top: 4px; }
+  #legend-wrap { flex: 1; overflow-y: auto; padding: 12px; }
+  #legend-wrap h3 { font-size: 13px; color: #aaa; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .legend-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; border-radius: 4px; font-size: 12px; }
+  .legend-item:hover { background: #2a2a4e; padding-left: 4px; }
+  .legend-item.dimmed { opacity: 0.35; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .legend-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend-count { color: #666; font-size: 11px; }
+  #stats { padding: 10px 14px; border-top: 1px solid #2a2a4e; font-size: 11px; color: #555; }
+  #legend-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 0; }
+  #legend-controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: #aaa; user-select: none; }
+  #legend-controls label:hover { color: #e0e0e0; }
+  .legend-cb, #select-all-cb { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; border: 1.5px solid #3a3a5e; border-radius: 3px; background: #0f0f1a; cursor: pointer; position: relative; flex-shrink: 0; }
+  .legend-cb:checked, #select-all-cb:checked { background: #4E79A7; border-color: #4E79A7; }
+  .legend-cb:checked::after, #select-all-cb:checked::after { content: ''; position: absolute; left: 3.5px; top: 1px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #select-all-cb:indeterminate { background: #4E79A7; border-color: #4E79A7; }
+  #select-all-cb:indeterminate::after { content: ''; position: absolute; left: 2px; top: 5px; width: 8px; height: 2px; background: #fff; border: none; transform: none; }
+</style>
+</head>
+<body>
+<div id="graph"></div>
+<div id="sidebar">
+  <div id="search-wrap">
+    <input id="search" type="text" placeholder="Search nodes..." autocomplete="off">
+    <div id="search-results"></div>
+  </div>
+  <div id="info-panel">
+    <h3>Node Info</h3>
+    <div id="info-content"><span class="empty">Click a node to inspect it</span></div>
+  </div>
+  <div id="legend-wrap">
+    <h3>Communities</h3>
+    <div id="legend-controls">
+      <label><input type="checkbox" id="select-all-cb" checked onchange="toggleAllCommunities(!this.checked)">Select All</label>
+    </div>
+    <div id="legend"></div>
+  </div>
+  <div id="stats">56 nodes &middot; 52 edges &middot; 9 communities</div>
+</div>
+<script>
+const RAW_NODES = [{"id": "docs_architecture_event_schema", "label": "Events Schema", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Events Schema", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/architecture.md", "file_type": "concept", "degree": 1}, {"id": "docs_frd_check_in_qr_check_in", "label": "QR Check-in", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "QR Check-in", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/frd/check-in.md", "file_type": "concept", "degree": 2}, {"id": "docs_frd_e_ticket_eticket", "label": "E-Ticket", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "E-Ticket", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/frd/e-ticket.md", "file_type": "concept", "degree": 3}, {"id": "docs_frd_e_ticket_ticket_id_generation", "label": "Ticket ID Generation", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Ticket ID Generation", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/frd/e-ticket.md", "file_type": "concept", "degree": 3}, {"id": "docs_frd_non_functional_requirements", "label": "Non-Functional Requirements", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Non-Functional Requirements", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/frd/non-functional.md", "file_type": "concept", "degree": 1}, {"id": "docs_frd_quota_dynamic_quota", "label": "Dynamic Quota", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Dynamic Quota", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/frd/quota.md", "file_type": "concept", "degree": 2}, {"id": "docs_frd_registrant_list_registrant_list", "label": "Registrant List", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Registrant List", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/frd/registrant-list.md", "file_type": "concept", "degree": 1}, {"id": "docs_frd_registration_participant_registration", "label": "Participant Registration", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Participant Registration", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/frd/registration.md", "file_type": "concept", "degree": 4}, {"id": "docs_architecture_registration_transaction", "label": "Registration Transaction", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Registration Transaction", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/architecture.md", "file_type": "rationale", "degree": 3}, {"id": "docs_decision_client_qr_ticket", "label": "Client QR Ticket", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Client QR Ticket", "community": 0, "community_name": "Registration and Tickets", "source_file": "docs/decision.md", "file_type": "rationale", "degree": 1}, {"id": "luma_community_calendar_navigation", "label": "Calendar Navigation", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Calendar Navigation", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "concept", "degree": 1}, {"id": "luma_community_event_card", "label": "Scheduled Event Card", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Scheduled Event Card", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "concept", "degree": 2}, {"id": "luma_community_event_schedule", "label": "Events Schedule", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Events Schedule", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "concept", "degree": 3}, {"id": "luma_community_event_tags", "label": "Event Tags", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Event Tags", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "concept", "degree": 1}, {"id": "luma_community_follow_action", "label": "Follow Action", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Follow Action", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "concept", "degree": 1}, {"id": "luma_community_hero_cover_image", "label": "Hero Cover Image", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Hero Cover Image", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "concept", "degree": 2}, {"id": "luma_community_event_community_page", "label": "AI Summit Barcelona 2026 Community Page", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "AI Summit Barcelona 2026 Community Page", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "image", "degree": 4}, {"id": "luma_community_community_identity", "label": "Community Identity Header", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Community Identity Header", "community": 1, "community_name": "Luma Community References", "source_file": "luma-community.png", "file_type": "rationale", "degree": 2}, {"id": "luma_event_detail_about_event", "label": "About Event Content", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "About Event Content", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "concept", "degree": 1}, {"id": "luma_event_detail_event_metadata", "label": "Event Metadata", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Event Metadata", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "concept", "degree": 1}, {"id": "luma_event_detail_host_sidebar", "label": "Host Sidebar", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Host Sidebar", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "concept", "degree": 1}, {"id": "luma_event_detail_registration_status", "label": "Registration Status Card", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Registration Status Card", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "concept", "degree": 2}, {"id": "luma_event_detail_waitlist_cta", "label": "Join Waitlist CTA", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Join Waitlist CTA", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "concept", "degree": 1}, {"id": "luma_event_detail_event_detail_page", "label": "Luma Event Detail Page", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Luma Event Detail Page", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "image", "degree": 4}, {"id": "luma_event_detail_event_poster", "label": "Event Poster", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Event Poster", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "image", "degree": 1}, {"id": "luma_event_detail_two_column_layout", "label": "Two-Column Desktop Layout", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Two-Column Desktop Layout", "community": 2, "community_name": "Luma Event Detail References", "source_file": "luma-event-detail.png", "file_type": "rationale", "degree": 3}, {"id": "docs_design_accessibility_requirements", "label": "Accessibility Requirements", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Accessibility Requirements", "community": 3, "community_name": "Public UI Design System", "source_file": "docs/design.md", "file_type": "concept", "degree": 1}, {"id": "playwright_mcp_page_2026_09_28t13_06_39_802z_luma_home_reference", "label": "Luma Home Reference", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Luma Home Reference", "community": 3, "community_name": "Public UI Design System", "source_file": ".playwright-mcp/page-2026-09-28T13-06-39-802Z.yml", "file_type": "document", "degree": 1}, {"id": "playwright_mcp_page_2026_09_28t13_13_21_463z_luma_discovery_reference", "label": "Luma Discovery Reference", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Luma Discovery Reference", "community": 3, "community_name": "Public UI Design System", "source_file": ".playwright-mcp/page-2026-09-28T13-13-21-463Z.yml", "file_type": "document", "degree": 1}, {"id": "playwright_mcp_page_2026_09_28t13_18_03_522z_luma_calendar_reference", "label": "Luma Calendar Reference", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Luma Calendar Reference", "community": 3, "community_name": "Public UI Design System", "source_file": ".playwright-mcp/page-2026-09-28T13-18-03-522Z.yml", "file_type": "document", "degree": 1}, {"id": "playwright_mcp_page_2026_09_28t13_19_05_880z_luma_event_detail_reference", "label": "Luma Event Detail Reference", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Luma Event Detail Reference", "community": 3, "community_name": "Public UI Design System", "source_file": ".playwright-mcp/page-2026-09-28T13-19-05-880Z.yml", "file_type": "document", "degree": 1}, {"id": "docs_design_luma_inspired_public_ui", "label": "Luma-Inspired Public UI", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 40.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Luma-Inspired Public UI", "community": 3, "community_name": "Public UI Design System", "source_file": "docs/design.md", "file_type": "rationale", "degree": 6}, {"id": "docs_stitch_prompts_visual_references", "label": "Stitch Visual References", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Stitch Visual References", "community": 3, "community_name": "Public UI Design System", "source_file": "docs/stitch-prompts.md", "file_type": "rationale", "degree": 1}, {"id": "luma_discover_city_event_counts", "label": "City Event Counts", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "City Event Counts", "community": 4, "community_name": "Luma Discovery References", "source_file": "luma-discover.png", "file_type": "concept", "degree": 1}, {"id": "luma_discover_city_event_directory", "label": "City Event Directory", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "City Event Directory", "community": 4, "community_name": "Luma Discovery References", "source_file": "luma-discover.png", "file_type": "concept", "degree": 2}, {"id": "luma_discover_footer_navigation", "label": "Footer Navigation", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Footer Navigation", "community": 4, "community_name": "Luma Discovery References", "source_file": "luma-discover.png", "file_type": "concept", "degree": 1}, {"id": "luma_discover_global_navigation", "label": "Global Navigation", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Global Navigation", "community": 4, "community_name": "Luma Discovery References", "source_file": "luma-discover.png", "file_type": "concept", "degree": 1}, {"id": "luma_discover_local_events_explorer", "label": "Local Events Explorer", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Local Events Explorer", "community": 4, "community_name": "Luma Discovery References", "source_file": "luma-discover.png", "file_type": "concept", "degree": 3}, {"id": "luma_discover_regional_filter_tabs", "label": "Regional Filter Tabs", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Regional Filter Tabs", "community": 4, "community_name": "Luma Discovery References", "source_file": "luma-discover.png", "file_type": "concept", "degree": 1}, {"id": "luma_discover_discover_events_screen", "label": "Discover Events Screen", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Discover Events Screen", "community": 4, "community_name": "Luma Discovery References", "source_file": "luma-discover.png", "file_type": "image", "degree": 3}, {"id": "luma_landing_primary_event_cta", "label": "Primary Event Creation CTA", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Primary Event Creation CTA", "community": 5, "community_name": "Luma Landing References", "source_file": "luma-landing.png", "file_type": "concept", "degree": 2}, {"id": "luma_landing_secondary_discovery_cta", "label": "Secondary Event Discovery CTA", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Secondary Event Discovery CTA", "community": 5, "community_name": "Luma Landing References", "source_file": "luma-landing.png", "file_type": "concept", "degree": 2}, {"id": "luma_landing_luma_landing_page", "label": "Luma Landing Page", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 35.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Luma Landing Page", "community": 5, "community_name": "Luma Landing References", "source_file": "luma-landing.png", "file_type": "image", "degree": 5}, {"id": "luma_landing_centered_hero_layout", "label": "Centered Hero Layout", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Centered Hero Layout", "community": 5, "community_name": "Luma Landing References", "source_file": "luma-landing.png", "file_type": "rationale", "degree": 1}, {"id": "luma_landing_gradient_headline", "label": "Gradient Headline", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Gradient Headline", "community": 5, "community_name": "Luma Landing References", "source_file": "luma-landing.png", "file_type": "rationale", "degree": 1}, {"id": "luma_landing_minimal_navigation", "label": "Minimal Navigation", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Minimal Navigation", "community": 5, "community_name": "Luma Landing References", "source_file": "luma-landing.png", "file_type": "rationale", "degree": 1}, {"id": "context_event_lifecycle", "label": "Event Lifecycle", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Event Lifecycle", "community": 6, "community_name": "Workspace Tenancy and Auth", "source_file": "CONTEXT.md", "file_type": "concept", "degree": 1}, {"id": "context_workspace", "label": "Workspace", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Workspace", "community": 6, "community_name": "Workspace Tenancy and Auth", "source_file": "CONTEXT.md", "file_type": "concept", "degree": 2}, {"id": "docs_architecture_tenant_model", "label": "Tenant Model", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Tenant Model", "community": 6, "community_name": "Workspace Tenancy and Auth", "source_file": "docs/architecture.md", "file_type": "concept", "degree": 3}, {"id": "docs_frd_event_crud_workspace_event_management", "label": "Workspace Event Management", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Workspace Event Management", "community": 6, "community_name": "Workspace Tenancy and Auth", "source_file": "docs/frd/event-crud.md", "file_type": "concept", "degree": 3}, {"id": "docs_frd_organizer_auth_workspace_bootstrap", "label": "Organizer Auth and Workspace Bootstrap", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Organizer Auth and Workspace Bootstrap", "community": 6, "community_name": "Workspace Tenancy and Auth", "source_file": "docs/frd/organizer-auth.md", "file_type": "concept", "degree": 2}, {"id": "agents_platform_architecture", "label": "Platform Architecture Rules", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Platform Architecture Rules", "community": 7, "community_name": "Server Architecture and RLS", "source_file": "AGENTS.md", "file_type": "rationale", "degree": 1}, {"id": "docs_architecture_fullstack_monolith", "label": "Next.js Fullstack Monolith", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Next.js Fullstack Monolith", "community": 7, "community_name": "Server Architecture and RLS", "source_file": "docs/architecture.md", "file_type": "rationale", "degree": 2}, {"id": "docs_decision_rls_hardening_gate", "label": "RLS Hardening Gate", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "RLS Hardening Gate", "community": 7, "community_name": "Server Architecture and RLS", "source_file": "docs/decision.md", "file_type": "rationale", "degree": 1}, {"id": "docs_prd_mvp_core", "label": "Phase 0 MVP Core", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Phase 0 MVP Core", "community": 8, "community_name": "MVP Delivery Roadmap", "source_file": "docs/prd.md", "file_type": "concept", "degree": 1}, {"id": "docs_tasks_delivery_roadmap", "label": "Delivery Roadmap", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Delivery Roadmap", "community": 8, "community_name": "MVP Delivery Roadmap", "source_file": "docs/tasks.md", "file_type": "concept", "degree": 1}];
+const RAW_EDGES = [{"from": "docs_architecture_event_schema", "to": "docs_architecture_registration_transaction", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_check_in_qr_check_in", "to": "docs_decision_client_qr_ticket", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_check_in_qr_check_in", "to": "docs_frd_e_ticket_ticket_id_generation", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_e_ticket_eticket", "to": "docs_frd_registration_participant_registration", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_e_ticket_eticket", "to": "docs_frd_registrant_list_registrant_list", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_e_ticket_eticket", "to": "docs_frd_e_ticket_ticket_id_generation", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_e_ticket_ticket_id_generation", "to": "docs_frd_registration_participant_registration", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_non_functional_requirements", "to": "docs_architecture_registration_transaction", "label": "rationale_for", "title": "rationale_for [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_quota_dynamic_quota", "to": "docs_frd_registration_participant_registration", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_quota_dynamic_quota", "to": "docs_frd_event_crud_workspace_event_management", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_frd_registration_participant_registration", "to": "docs_architecture_registration_transaction", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_community_calendar_navigation", "to": "luma_community_event_schedule", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "luma_community_event_card", "to": "luma_community_event_tags", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_community_event_card", "to": "luma_community_event_schedule", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_community_event_schedule", "to": "luma_community_event_community_page", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_community_follow_action", "to": "luma_community_event_community_page", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_community_hero_cover_image", "to": "luma_community_event_community_page", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_community_hero_cover_image", "to": "luma_community_community_identity", "label": "rationale_for", "title": "rationale_for [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "luma_community_event_community_page", "to": "luma_community_community_identity", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_event_detail_about_event", "to": "luma_event_detail_event_detail_page", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_event_detail_event_metadata", "to": "luma_event_detail_event_detail_page", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_event_detail_host_sidebar", "to": "luma_event_detail_two_column_layout", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_event_detail_registration_status", "to": "luma_event_detail_event_detail_page", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_event_detail_registration_status", "to": "luma_event_detail_waitlist_cta", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_event_detail_event_detail_page", "to": "luma_event_detail_two_column_layout", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_event_detail_event_poster", "to": "luma_event_detail_two_column_layout", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_design_accessibility_requirements", "to": "docs_design_luma_inspired_public_ui", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "playwright_mcp_page_2026_09_28t13_06_39_802z_luma_home_reference", "to": "docs_design_luma_inspired_public_ui", "label": "rationale_for", "title": "rationale_for [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "playwright_mcp_page_2026_09_28t13_13_21_463z_luma_discovery_reference", "to": "docs_design_luma_inspired_public_ui", "label": "rationale_for", "title": "rationale_for [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "playwright_mcp_page_2026_09_28t13_18_03_522z_luma_calendar_reference", "to": "docs_design_luma_inspired_public_ui", "label": "rationale_for", "title": "rationale_for [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "playwright_mcp_page_2026_09_28t13_19_05_880z_luma_event_detail_reference", "to": "docs_design_luma_inspired_public_ui", "label": "rationale_for", "title": "rationale_for [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_design_luma_inspired_public_ui", "to": "docs_stitch_prompts_visual_references", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_discover_city_event_counts", "to": "luma_discover_city_event_directory", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_discover_city_event_directory", "to": "luma_discover_local_events_explorer", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_discover_footer_navigation", "to": "luma_discover_discover_events_screen", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_discover_global_navigation", "to": "luma_discover_discover_events_screen", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_discover_local_events_explorer", "to": "luma_discover_discover_events_screen", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_discover_local_events_explorer", "to": "luma_discover_regional_filter_tabs", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_landing_primary_event_cta", "to": "luma_landing_luma_landing_page", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_landing_primary_event_cta", "to": "luma_landing_secondary_discovery_cta", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "luma_landing_secondary_discovery_cta", "to": "luma_landing_luma_landing_page", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_landing_luma_landing_page", "to": "luma_landing_centered_hero_layout", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_landing_luma_landing_page", "to": "luma_landing_gradient_headline", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "luma_landing_luma_landing_page", "to": "luma_landing_minimal_navigation", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "context_event_lifecycle", "to": "docs_frd_event_crud_workspace_event_management", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "context_workspace", "to": "docs_architecture_tenant_model", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "context_workspace", "to": "docs_frd_organizer_auth_workspace_bootstrap", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_architecture_tenant_model", "to": "docs_frd_event_crud_workspace_event_management", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_architecture_tenant_model", "to": "docs_frd_organizer_auth_workspace_bootstrap", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "agents_platform_architecture", "to": "docs_architecture_fullstack_monolith", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_architecture_fullstack_monolith", "to": "docs_decision_rls_hardening_gate", "label": "rationale_for", "title": "rationale_for [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "docs_prd_mvp_core", "to": "docs_tasks_delivery_roadmap", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}];
+const LEGEND = [{"cid": 0, "color": "#4E79A7", "label": "Registration and Tickets", "count": 10}, {"cid": 1, "color": "#F28E2B", "label": "Luma Community References", "count": 8}, {"cid": 2, "color": "#E15759", "label": "Luma Event Detail References", "count": 8}, {"cid": 3, "color": "#76B7B2", "label": "Public UI Design System", "count": 7}, {"cid": 4, "color": "#59A14F", "label": "Luma Discovery References", "count": 7}, {"cid": 5, "color": "#EDC948", "label": "Luma Landing References", "count": 6}, {"cid": 6, "color": "#B07AA1", "label": "Workspace Tenancy and Auth", "count": 5}, {"cid": 7, "color": "#FF9DA7", "label": "Server Architecture and RLS", "count": 3}, {"cid": 8, "color": "#9C755F", "label": "MVP Delivery Roadmap", "count": 2}];
+
+// HTML-escape helper — prevents XSS when injecting graph data into innerHTML
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Build vis datasets
+const nodesDS = new vis.DataSet(RAW_NODES.map(n => ({
+  id: n.id, label: n.label, color: n.color, size: n.size,
+  font: n.font, title: n.title,
+  _community: n.community, _community_name: n.community_name,
+  _source_file: n.source_file, _file_type: n.file_type, _degree: n.degree,
+})));
+
+const edgesDS = new vis.DataSet(RAW_EDGES.map((e, i) => ({
+  id: i, from: e.from, to: e.to,
+  label: '',
+  title: e.title,
+  dashes: e.dashes,
+  width: e.width,
+  color: e.color,
+  arrows: { to: { enabled: true, scaleFactor: 0.5 } },
+})));
+
+const container = document.getElementById('graph');
+const network = new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, {
+  physics: {
+    enabled: true,
+    solver: 'forceAtlas2Based',
+    forceAtlas2Based: {
+      gravitationalConstant: -60,
+      centralGravity: 0.005,
+      springLength: 120,
+      springConstant: 0.08,
+      damping: 0.4,
+      avoidOverlap: 0.8,
+    },
+    stabilization: { iterations: 200, fit: true },
+  },
+  interaction: {
+    hover: true,
+    tooltipDelay: 100,
+    hideEdgesOnDrag: true,
+    navigationButtons: false,
+    keyboard: false,
+  },
+  nodes: { shape: 'dot', borderWidth: 1.5 },
+  edges: { smooth: { type: 'continuous', roundness: 0.2 }, selectionWidth: 3 },
+});
+
+network.once('stabilizationIterationsDone', () => {
+  network.setOptions({ physics: { enabled: false } });
+});
+
+function showInfo(nodeId) {
+  const n = nodesDS.get(nodeId);
+  if (!n) return;
+  const neighborIds = network.getConnectedNodes(nodeId);
+  const neighborItems = neighborIds.map(nid => {
+    const nb = nodesDS.get(nid);
+    const color = nb ? nb.color.background : '#555';
+    return `<span class="neighbor-link" style="border-left-color:${esc(color)}" data-nid="${esc(nid)}">${esc(nb ? nb.label : nid)}</span>`;
+  }).join('');
+  document.getElementById('info-content').innerHTML = `
+    <div class="field"><b>${esc(n.label)}</b></div>
+    <div class="field">Type: ${esc(n._file_type || 'unknown')}</div>
+    <div class="field">Community: ${esc(n._community_name)}</div>
+    <div class="field">Source: ${esc(n._source_file || '-')}</div>
+    <div class="field">Degree: ${n._degree}</div>
+    ${neighborIds.length ? `<div class="field" style="margin-top:8px;color:#aaa;font-size:11px">Neighbors (${neighborIds.length})</div><div id="neighbors-list">${neighborItems}</div>` : ''}
+  `;
+}
+
+function focusNode(nodeId) {
+  network.focus(nodeId, { scale: 1.4, animation: true });
+  network.selectNodes([nodeId]);
+  showInfo(nodeId);
+}
+
+// Neighbor links use a data attribute + one delegated listener rather than an
+// inline onclick. A node id/label sourced from a document or a scraped URL
+// (graphify add) can contain a double-quote; dropping the stringified id
+// unescaped into a quoted onclick both broke every link and allowed a hostile
+// source to inject an event handler into the local report (stored XSS, #1838).
+// esc() on data-nid keeps the value inside the attribute; the listener reads it
+// back verbatim. Bound to document so it survives the innerHTML rebuild that
+// recreates #neighbors-list on each showInfo().
+document.addEventListener('click', e => {
+  const el = e.target.closest('.neighbor-link');
+  if (el && el.dataset.nid !== undefined) focusNode(el.dataset.nid);
+});
+
+// Track hovered node — hover detection is more reliable than click params
+let hoveredNodeId = null;
+network.on('hoverNode', params => {
+  hoveredNodeId = params.node;
+  container.style.cursor = 'pointer';
+});
+network.on('blurNode', () => {
+  hoveredNodeId = null;
+  container.style.cursor = 'default';
+});
+container.addEventListener('click', () => {
+  if (hoveredNodeId !== null) {
+    showInfo(hoveredNodeId);
+    network.selectNodes([hoveredNodeId]);
+  }
+});
+network.on('click', params => {
+  if (params.nodes.length > 0) {
+    showInfo(params.nodes[0]);
+  } else if (hoveredNodeId === null) {
+    document.getElementById('info-content').innerHTML = '<span class="empty">Click a node to inspect it</span>';
+  }
+});
+
+const searchInput = document.getElementById('search');
+const searchResults = document.getElementById('search-results');
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase().trim();
+  searchResults.innerHTML = '';
+  if (!q) { searchResults.style.display = 'none'; return; }
+  const matches = RAW_NODES.filter(n => n.label.toLowerCase().includes(q)).slice(0, 20);
+  if (!matches.length) { searchResults.style.display = 'none'; return; }
+  searchResults.style.display = 'block';
+  matches.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'search-item';
+    el.textContent = n.label;
+    el.style.borderLeft = `3px solid ${n.color.background}`;
+    el.style.paddingLeft = '8px';
+    el.onclick = () => {
+      network.focus(n.id, { scale: 1.5, animation: true });
+      network.selectNodes([n.id]);
+      showInfo(n.id);
+      searchResults.style.display = 'none';
+      searchInput.value = '';
+    };
+    searchResults.appendChild(el);
+  });
+});
+document.addEventListener('click', e => {
+  if (!searchResults.contains(e.target) && e.target !== searchInput)
+    searchResults.style.display = 'none';
+});
+
+const hiddenCommunities = new Set();
+
+const selectAllCb = document.getElementById('select-all-cb');
+
+function updateSelectAllState() {
+  const total = LEGEND.length;
+  const hidden = hiddenCommunities.size;
+  selectAllCb.checked = hidden === 0;
+  selectAllCb.indeterminate = hidden > 0 && hidden < total;
+}
+
+function toggleAllCommunities(hide) {
+  document.querySelectorAll('.legend-item').forEach(item => {
+    hide ? item.classList.add('dimmed') : item.classList.remove('dimmed');
+  });
+  document.querySelectorAll('.legend-cb').forEach(cb => {
+    cb.checked = !hide;
+  });
+  LEGEND.forEach(c => {
+    if (hide) hiddenCommunities.add(c.cid); else hiddenCommunities.delete(c.cid);
+  });
+  const updates = RAW_NODES.map(n => ({ id: n.id, hidden: hide }));
+  nodesDS.update(updates);
+  updateSelectAllState();
+}
+
+const legendEl = document.getElementById('legend');
+LEGEND.forEach(c => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.className = 'legend-cb';
+  cb.checked = true;
+  cb.addEventListener('change', (e) => {
+    e.stopPropagation();
+    if (cb.checked) {
+      hiddenCommunities.delete(c.cid);
+      item.classList.remove('dimmed');
+    } else {
+      hiddenCommunities.add(c.cid);
+      item.classList.add('dimmed');
+    }
+    const updates = RAW_NODES
+      .filter(n => n.community === c.cid)
+      .map(n => ({ id: n.id, hidden: !cb.checked }));
+    nodesDS.update(updates);
+    updateSelectAllState();
+  });
+  item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>
+    <span class="legend-label">${c.label}</span>
+    <span class="legend-count">${c.count}</span>`;
+  item.prepend(cb);
+  item.onclick = (e) => {
+    if (e.target === cb) return;
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event('change'));
+  };
+  legendEl.appendChild(item);
+});
+</script>
+<script>
+// Render hyperedges as shaded regions
+const hyperedges = [{"id": "luma_community_discovery_flow", "label": "Community Event Discovery Flow", "nodes": ["luma_community_event_community_page", "luma_community_event_schedule", "luma_community_calendar_navigation", "luma_community_event_card"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "luma-community.png"}, {"id": "luma_discover_local_event_browsing", "label": "Local Event Browsing", "nodes": ["luma_discover_local_events_explorer", "luma_discover_regional_filter_tabs", "luma_discover_city_event_directory", "luma_discover_city_event_counts"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "luma-discover.png"}, {"id": "luma_event_detail_event_information_architecture", "label": "Event Information Architecture", "nodes": ["luma_event_detail_event_poster", "luma_event_detail_event_metadata", "luma_event_detail_registration_status", "luma_event_detail_about_event"], "relation": "form", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "luma-event-detail.png"}, {"id": "luma_landing_hero_conversion_flow", "label": "Hero Conversion Flow", "nodes": ["luma_landing_centered_hero_layout", "luma_landing_gradient_headline", "luma_landing_primary_event_cta", "luma_landing_secondary_discovery_cta"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "luma-landing.png"}, {"id": "luma_reference_design_flow", "label": "Luma Reference Design Flow", "nodes": ["docs_design_luma_inspired_public_ui", "docs_stitch_prompts_visual_references", "playwright_mcp_page_2026_09_28t13_06_39_802z_luma_home_reference", "playwright_mcp_page_2026_09_28t13_19_05_880z_luma_event_detail_reference"], "relation": "form", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "docs/design.md"}, {"id": "mvp_registration_and_ticket_flow", "label": "MVP Registration and Ticket Flow", "nodes": ["docs_frd_registration_participant_registration", "docs_architecture_registration_transaction", "docs_frd_quota_dynamic_quota", "docs_frd_e_ticket_eticket", "docs_frd_e_ticket_ticket_id_generation"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "docs/frd/registration.md"}, {"id": "workspace_authorization_boundary", "label": "Workspace Authorization Boundary", "nodes": ["context_workspace", "docs_architecture_tenant_model", "docs_frd_organizer_auth_workspace_bootstrap", "docs_frd_event_crud_workspace_event_management", "docs_frd_registrant_list_registrant_list"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "docs/architecture.md"}];
+// afterDrawing passes ctx already transformed to network coordinate space.
+// Draw node positions raw — no manual pan/zoom/DPR math needed.
+network.on('afterDrawing', function(ctx) {
+    hyperedges.forEach(h => {
+        const positions = h.nodes
+            .map(nid => network.getPositions([nid])[nid])
+            .filter(p => p !== undefined);
+        if (positions.length < 2) return;
+        ctx.save();
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = '#6366f1';
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // Centroid and expanded hull in network coordinates
+        const cx = positions.reduce((s, p) => s + p.x, 0) / positions.length;
+        const cy = positions.reduce((s, p) => s + p.y, 0) / positions.length;
+        const expanded = positions.map(p => ({
+            x: cx + (p.x - cx) * 1.15,
+            y: cy + (p.y - cy) * 1.15
+        }));
+        ctx.moveTo(expanded[0].x, expanded[0].y);
+        expanded.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.4;
+        ctx.stroke();
+        // Label
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(h.label, cx, cy - 5);
+        ctx.restore();
+    });
+});
+</script>
+</body>
+</html>

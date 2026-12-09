@@ -1,0 +1,42 @@
+[
+  {
+    "title": "Design UI using AI with Stitch from Google Labs",
+    "href": "https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-ai-ui-design/",
+    "body": "Introducing “vibe design” with Stitch.Stitch now uses AI to help you create high-fidelity UI designs from natural language. The new AI-native canvas lets you explore ideas, add images, text, or code, and provides a design agent to track your progress."
+  },
+  {
+    "title": "Awesome Stitch Design — Curated AI Design Prompts for Google ...",
+    "href": "https://tygwan.github.io/awesome-stitch-design/",
+    "body": "A curated gallery of awesome UI design prompts for Google Stitch. Browse, preview, and copy prompts for landing pages, dashboards, e-commerce, and more."
+  },
+  {
+    "title": "Stitch by Google: AI UI Design Generator (Free) | Vantaige",
+    "href": "https://vantaige.io/ai-tool/stitch-google",
+    "body": "Jun 13, 2026 · Stitch by Google is a free, browser-based AI UI design generator that converts text prompts, uploaded sketches, or voice descriptions into complete web and mobile UI designs, then exports to Figma or as clean HTML, Tailwind CSS, or JSX code. Powered by Gemini 2.5 Pro."
+  },
+  {
+    "title": "Stitch Prompt Guide - Stitch - Google AI Developers Forum",
+    "href": "https://discuss.ai.google.dev/t/stitch-prompt-guide/83844",
+    "body": "May 19, 2025 · Stitch Prompt Guide: Effective Prompting This guide provides instructions for crafting effective prompts to design and refine your app with Stitch. 1. Starting Your Project Choose to start with a broad concept or specific details. For complex apps, start high-level and then drill down on details screen by screen. High-Level vs. Detailed Prompts High-Level (for brainstorming/complex apps ..."
+  },
+  {
+    "title": "Design Mobile App UI with Google Stitch (Step-by-Step Guide)",
+    "href": "https://www.codecademy.com/article/google-stitch-tutorial-ai-powered-ui-design-tool",
+    "body": "Explore Google Stitch, an AI tool that turns prompts and wireframes into UI. Complete tutorial with step-by-step project examples."
+  },
+  {
+    "title": "Stitch UI Design – Complete Guide to Google Stitch AI Design ...",
+    "href": "https://openskills.cc/skills/sickn33-skills-stitch-ui-design",
+    "body": "Stitch UI Design provides a complete guide to writing effective Google Stitch prompts, covering prompt structure, visual style definition, iterative optimization strategies, and the workflow from design to code, helping you quickly generate professional UI/UX interface designs with AI."
+  },
+  {
+    "title": "Build your first design - Stitch Docs",
+    "href": "https://stitch.withgoogle.com/docs/sdk/tutorial",
+    "body": "Install the Stitch SDK and generate your first UI screen in under five minutes."
+  },
+  {
+    "title": "Stitch - Design with AI",
+    "href": "https://stitch.withgoogle.com/",
+    "body": "Stitch generates UIs for mobile and web applications, making design ideation fast and easy."
+  }
+]
